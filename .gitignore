@@ -31,3 +31,8 @@ desktop.ini
 # 临时文件
 *.tmp
 tmp/
+
+# 发布包（本地生成，通过 GitHub Releases 分发）
+release/
+*.zip
+!admission_clean.db.gz
