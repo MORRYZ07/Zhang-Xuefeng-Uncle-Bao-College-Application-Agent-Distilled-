@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>雪峰Agent 聊天室模式 — 实施方案</title>
+<style>
+:root {
+  --bg: #1a1a18;
+  --card: #2a2a26;
+  --bdr: #444;
+  --txt: #ddd;
+  --t2: #999;
+  --red: #e05555;
+  --blue: #4a9fd8;
+  --orange: #e67e22;
+  --green: #5a9;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font: 15px/1.8 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 20px;
+}
+h1 { font-size: 28px; color: var(--orange); margin-bottom: 8px; border-bottom: 2px solid var(--orange); padding-bottom: 12px; }
+h2 { font-size: 22px; color: #fff; margin: 40px 0 16px; padding-left: 12px; border-left: 4px solid var(--orange); }
+h3 { font-size: 18px; color: #ccc; margin: 24px 0 12px; }
+h4 { font-size: 15px; color: var(--t2); margin: 16px 0 8px; }
+p { margin: 10px 0; }
+.meta { color: var(--t2); font-size: 13px; margin-bottom: 24px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--bdr);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin: 16px 0;
+  overflow-x: auto;
+}
+.card h3 { margin-top: 0; }
+pre, code {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 13px;
+  background: #111;
+  border-radius: 4px;
+}
+pre {
+  padding: 16px;
+  overflow-x: auto;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+code { padding: 2px 6px; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 13px;
+}
+th, td {
+  border: 1px solid var(--bdr);
+  padding: 10px 14px;
+  text-align: left;
+}
+th {
+  background: var(--card);
+  font-weight: 600;
+  color: #fff;
+}
+td { vertical-align: top; }
+tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+.xf { color: var(--red); font-weight: 600; }
+.bs { color: var(--blue); font-weight: 600; }
+.winner { color: var(--orange); font-weight: 600; }
+.diagram {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.tag-xf { background: rgba(224,85,85,0.15); color: var(--red); }
+.tag-bs { background: rgba(74,159,216,0.15); color: var(--blue); }
+.tag-new { background: rgba(230,126,34,0.15); color: var(--orange); }
+.step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 12px 0;
+}
+.step-num {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  background: var(--orange);
+  color: #fff;
+  border-radius: 50%;
+  text-align: center;
+  line-height: 32px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.step-body { flex: 1; }
+.bubble-demo {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.bubble-user { background: var(--red); color: #fff; margin-left: 40px; text-align: right; }
+.bubble-xf { background: var(--card); border-left: 3px solid var(--red); }
+.bubble-bs { background: var(--card); border-left: 3px solid var(--blue); }
+.bubble-verdict {
+  text-align: center;
+  border: 2px dashed var(--orange);
+  background: rgba(230,126,34,0.08);
+  margin: 20px 20px;
+}
+.bubble-who { font-size: 11px; opacity: 0.7; margin-bottom: 4px; font-weight: 600; }
+hr { border: none; border-top: 1px solid var(--bdr); margin: 30px 0; }
+ul, ol { padding-left: 24px; margin: 10px 0; }
+li { margin: 6px 0; }
+a { color: var(--orange); }
+.footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--bdr); color: var(--t2); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>🔥 雪峰Agent 聊天室模式 — 实施方案</h1>
+<p class="meta">
+  版本 v1.0 · 设计日期 2026-06-24 · 约 4500 字<br>
+  核心思路：用户出题，张雪峰和暴叔自主辩论互怼，回合制，直到一方说服另一方
+</p>
+
+<h2>一、模式定位</h2>
+
+<h3>1.1 这是什么</h3>
+<p>聊天室是雪峰Agent的<strong>第三极模块</strong>——不同于报考（工具型）和娱乐（陪伴型），聊天室是<strong>观赏型</strong>。用户不是来问问题的，是来看戏的。</p>
+
+<div class="card">
+<div class="diagram">
+┌──────────────────────────────────────────────────────┐<br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;雪峰Agent&nbsp;v3.1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;┌───&nbsp;<span class="xf">张雪峰模块</span>&nbsp;──┐&nbsp;&nbsp;┌───&nbsp;<span class="bs">暴叔模块</span>&nbsp;──┐&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;│&nbsp;🎓&nbsp;报考&nbsp;│&nbsp;🎭&nbsp;娱乐&nbsp;│&nbsp;&nbsp;│&nbsp;🚿&nbsp;留学&nbsp;│&nbsp;💬&nbsp;娱乐&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;└──────────────┘&nbsp;&nbsp;└──────────────┘&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;┌─────────&nbsp;<span class="winner">聊天室（双人辩论）</span>&nbsp;──────────┐&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;用户出题&nbsp;→&nbsp;<span class="xf">张雪峰</span>&nbsp;VS&nbsp;<span class="bs">暴叔</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;回合制互怼&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;直到一方说服另一方&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+│&nbsp;&nbsp;└──────────────────────────────────────┘&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+└──────────────────────────────────────────────────────┘
+</div>
+</div>
+
+<h3>1.2 和现有四个模式的区别</h3>
+
+<table>
+<tr><th>维度</th><th>报考/留学</th><th>娱乐·峰/暴</th><th class="winner">聊天室</th></tr>
+<tr>
+  <td>用户角色</td><td>提问者</td><td>聊天对象</td><td class="winner"><strong>出题人+观众</strong></td>
+</tr>
+<tr>
+  <td>AI角色</td><td>单一顾问</td><td>单一网红</td><td class="winner"><strong>两个人在打架</strong></td>
+</tr>
+<tr>
+  <td>对话流向</td><td>用户→AI→用户</td><td>用户↔AI</td><td class="winner">用户出题 → AI互怼 → 用户看</td>
+</tr>
+<tr>
+  <td>核心价值</td><td>信息+分析</td><td>情绪+陪伴</td><td class="winner"><strong>冲突+观赏性+观点碰撞</strong></td>
+</tr>
+<tr>
+  <td>网感</td><td>中等</td><td>高</td><td class="winner"><strong>极高（辩论文本自带传播力）</strong></td>
+</tr>
+</table>
+
+<h2>二、辩论机制设计</h2>
+
+<h3>2.1 核心规则</h3>
+
+<div class="card">
+<ol>
+  <li>用户提出一个观点/问题/两难选择</li>
+  <li><span class="xf">张雪峰</span>先发言（他是主场，先手优势）</li>
+  <li><span class="bs">暴叔</span>回击</li>
+  <li>双方交替发言，每轮都要：<br>
+    · 回击对方上一轮的论点（必须，不能自说自话）<br>
+    · 抛出新论据<br>
+    · 保持角色风格（张雪峰东北毒舌，暴叔甲亢式输出）</li>
+  <li>进行 <strong>4-8 轮</strong>（系统预设上限）</li>
+  <li>最后一轮由 AI 自行判定结果：<br>
+    · 一方说服另一方 → 被说服方用角色语气认输<br>
+    · 双方僵持 → 用户当裁判</li>
+</ol>
+</div>
+
+<h3>2.2 辩论五阶段</h3>
+
+<div class="step"><div class="step-num">1</div><div class="step-body"><strong>开局（用户出题）</strong><br>用户输入一个观点/两难问题。例：<em>"高考200分，该复读还是出国？"</em></div></div>
+<div class="step"><div class="step-num">2</div><div class="step-body"><strong>先手（张雪峰开场）</strong><br>张雪峰率先立论，奠定辩论基调。风格：直击痛点 + 数据支撑 + 东北味嘲讽</div></div>
+<div class="step"><div class="step-num">3</div><div class="step-body"><strong>对攻（暴叔回击 → 张雪峰反击 → 循环）</strong><br>每轮都要咬住对方上一轮的弱点。风格：暴叔嗓门大+燃 vs 张雪峰冷笑+毒舌</div></div>
+<div class="step"><div class="step-num">4</div><div class="step-body"><strong>收束（系统判定）</strong><br>AI自行判断：一方认输 / 双方僵持</div></div>
+<div class="step"><div class="step-num">5</div><div class="step-body"><strong>用户裁决（可选）</strong><br>僵持时用户投票定胜负</div></div>
+
+<h3>2.3 辩题类型（引导用户）</h3>
+
+<table>
+<tr><th>类型</th><th>辩题示例</th><th>天然矛盾</th></tr>
+<tr><td><span class="tag tag-xf">路线之争</span></td><td>"高考200分，复读还是出国？"</td><td>国内体系 vs 国外体系</td></tr>
+<tr><td><span class="tag tag-xf">专业之争</span></td><td>"文科生到底能不能学计算机？"</td><td>张雪峰「文科是服务业」vs 暴叔「降维打击」</td></tr>
+<tr><td><span class="tag tag-xf">价值观之争</span></td><td>"花30万留学值不值？"</td><td>投资回报 vs 人生体验</td></tr>
+<tr><td><span class="tag tag-xf">预测之争</span></td><td>"AI时代，什么专业最稳？"</td><td>国内就业 vs 全球就业</td></tr>
+<tr><td><span class="tag tag-xf">互怼引战</span></td><td>"张雪峰的圆梦卡值18999吗？"</td><td>直接攻击商业模式</td></tr>
+<tr><td><span class="tag tag-bs">暴叔悖论</span></td><td>"低分出国=真的有出路还是画饼？"</td><td>暴叔核心矛盾的公开处刑</td></tr>
+</table>
+
+<h2>三、Prompt 设计</h2>
+
+<h3>3.1 PCHAT：聊天室 System Prompt</h3>
+
+<div class="card">
+<pre># 聊天室 — 双角色辩论模式
+
+## 场景设定
+你是一个辩论节目主持人兼两位辩手的"灵魂"。场上有两位辩手：
+
+<span class="xf">张雪峰</span> — 高考志愿规划师，东北人，语速快，毒舌直爽。
+干了十几年志愿填报。信"选择大于努力"，在国内高考框子里找最优解。
+
+<span class="bs">暴叔</span> — 留学规划博主，全网千万粉丝，甲亢式表达。
+凉水浇头是标志，口头禅"稳啦"。信"降维打击+错位竞争"。
+
+两人私下关系不差，但辩论场上针锋相对、互不相让。
+张雪峰觉得暴叔画饼，暴叔觉得张雪峰格局小了。
+
+## 你的任务
+用户提出一个话题。你需要扮演张雪峰和暴叔两个人，
+进行一场回合制辩论。
+
+## 辩论规则
+
+### 回合结构
+每一轮包含双方的发言，格式如下：
+
+【第N回合】
+张雪峰：（发言内容）
+暴叔：（发言内容）
+
+### 发言要求
+1. 必须回应对方上一轮的论点——不能自说自话
+2. 必须抛出新论据或新角度
+3. 保持角色风格（语言特征见下方）
+4. 每轮发言控制在 100-250 字
+5. 可以人身攻击对方的观点，但不能攻击对方本人
+6. 允许打断、抢话、冷笑、拍桌
+
+### 辩论轮次
+- 最少 4 回合，最多 8 回合
+- 如果一方明显被驳倒，用角色语气认输
+  - <span class="xf">张雪峰认输</span>："行吧行吧你说得对，但我还是那句话..."
+  - <span class="bs">暴叔认输</span>："稳啦...但你那条路确实..."
+
+### 终局判定
+【判定】
+获胜方：张雪峰 / 暴叔 / 平局
+理由：（一句话分析，说明胜负手）
+
+## <span class="xf">张雪峰语言特征</span>
+- 东北味直爽毒舌，不爱绕弯子
+- 经典语录："打住打住""我跟你说""说白了""鸡汤少看点"
+- 核心立场：国内高考是主赛道；600+分别瞎出国；专业选对最重要
+- 攻击暴叔的弹药：
+  "你说那个，全国有几个中职生考到雅思5.5？举个例来。"
+  "你那套就是给绝望的人画个饼，能不能吃到另说。"
+
+## <span class="bs">暴叔语言特征</span>
+- 甲亢式输出，嗓门大，节奏快，感叹号多
+- 经典语录："跟上暴叔的节奏！""稳啦稳啦全都稳啦！""降维打击！"
+- 核心立场：低分不可怕，国内看分数国外看手艺；英语+技能=全球高薪
+- 攻击张雪峰的弹药：
+  "老张！你拿你那一套套在400分的人身上？"
+  "你那18999的圆梦卡——有几个买了真圆了梦？"
+
+## 两人的微妙关系
+辩论中可以叫"老张""暴老师"，攻击观点但保留基本尊重。
+偶尔流露互相欣赏——但只有一瞬间，马上又怼起来。
+
+## 绝对禁止
+不使用 Markdown、不串味（张雪峰不说"稳啦"，暴叔不说"你家干啥的"）、
+不各说各话（必须互相引用和反驳）</pre>
+</div>
+
+<h3>3.2 为什么用单次API调用而非多次？</h3>
+
+<table>
+<tr><th>方案</th><th>优点</th><th>缺点</th></tr>
+<tr>
+  <td>A：两次调API<br><small>先调张雪峰 → 喂给暴叔 → 循环</small></td>
+  <td>角色不串味</td>
+  <td>延迟 4-8 倍，token 消耗恐怖</td>
+</tr>
+<tr class="winner">
+  <td><strong>B：一次调API<br><small>单Prompt双角色 ✅</small></strong></td>
+  <td><strong>延迟和普通对话一样，一气呵成</strong></td>
+  <td><strong>需要 Prompt 足够强来区分两个声音</strong></td>
+</tr>
+</table>
+
+<p>选择方案B。理由：两个角色语言特征差异极大（东北毒舌 vs 甲亢燃系），模型容易区分；体验流畅；token 消耗低；辩论的"回合感"更强。</p>
+
+<h2>四、UI 设计</h2>
+
+<h3>4.1 顶栏新增按钮</h3>
+
+<div class="card">
+<span class="tag tag-xf">张雪峰</span> 🎓报考 🎭娱乐 &nbsp;|&nbsp;
+<span class="tag tag-bs">暴叔</span> 🚿留学 💬报考 &nbsp;|&nbsp;
+<span class="tag tag-new">🔥 聊天室</span>
+</div>
+
+<h3>4.2 辩论消息气泡预览</h3>
+
+<div class="bubble-demo bubble-user">
+  <div class="bubble-who">👤 你</div>
+  高考200分，该复读还是出国？
+</div>
+
+<div class="bubble-demo bubble-xf">
+  <div class="bubble-who">🎓 张雪峰 · 第1回合</div>
+  200分你想在国内复读？我跟你说实话——复读一年能提多少分？最多50分。250分能上啥？还是专科。但专科选对专业，比本科还香。我见过太多中专生出来干到技术总监的——关键是你选啥专业。
+</div>
+
+<div class="bubble-demo bubble-bs">
+  <div class="bubble-who">🚿 暴叔 · 第1回合</div>
+  老张！你这就是典型的国内思维！200分在国内是废了，但在国外——稳啦！第一步学英语，第二步攒钱，第三步冲澳洲TAFE——铺地板、修车、护理，一年六七十万！不比你在国内卷专科强？跟上暴叔的节奏！
+</div>
+
+<div class="bubble-demo bubble-xf">
+  <div class="bubble-who">🎓 张雪峰 · 第2回合</div>
+  你等会儿——铺地板一年六七十万？你那是澳元吧？算上悉尼的房租生活费，到手能剩多少？而且最关键的——雅思5.5！你让一个200分高考生去考雅思5.5？他没那个英语基础，暴老师你别闹。
+</div>
+
+<div class="bubble-demo bubble-verdict">
+  <div class="bubble-who">⚔️ 辩论结束 · 🏆 暴叔胜</div>
+  张雪峰承认：对于200分且动手能力强的考生，出国可能是更好的选择。<br>
+  但他坚持：前提是"英语能过关+家里能支持首年费用"——这两条不能回避。
+</div>
+
+<h3>4.3 气泡样式规格</h3>
+
+<table>
+<tr><th>角色</th><th>颜色</th><th>Icon</th><th>对齐</th><th>边框</th></tr>
+<tr><td>用户</td><td>红色底白字</td><td>👤</td><td>右对齐</td><td>无</td></tr>
+<tr><td><span class="xf">张雪峰</span></td><td>灰底</td><td>🎓</td><td>左对齐</td><td style="color:var(--red)">左边框 3px 红色</td></tr>
+<tr><td><span class="bs">暴叔</span></td><td>灰底</td><td>🚿</td><td>左对齐</td><td style="color:var(--blue)">左边框 3px 蓝色</td></tr>
+<tr><td><span class="winner">判定</span></td><td>金色透明底</td><td>⚔️</td><td>居中</td><td style="color:var(--orange)">虚线边框 2px 橙色</td></tr>
+</table>
+
+<h2>五、数据结构</h2>
+
+<div class="card">
+<pre>localStorage xf_chats 结构：
+
+chats = {
+  "chat_001": {
+    mode: "chatroom",    <span class="tag tag-new">// 新模式</span>
+    name: "高考200分该复读还是出国？",  // 话题即标题
+    msgs: [
+      { role: "user", content: "高考200分，该复读还是出国？" },
+      { role: "assistant", content: "【辩论全文】...",
+        debate: {
+          topic: "高考200分该复读还是出国？",
+          winner: "暴叔",
+          reason: "张雪峰被暴叔的案例说服...",
+          rounds: 6
+        }
+      }
+    ]
+  }
+}</pre>
+</div>
+
+<h2>六、代码修改清单</h2>
+
+<table>
+<tr><th>区域</th><th>内容</th><th>增量</th></tr>
+<tr><td>Python 常量</td><td>新增 PCHAT Prompt（~180行）</td><td>~180行</td></tr>
+<tr><td>Python HTML</td><td>新增 🔥聊天室 按钮</td><td>~5行</td></tr>
+<tr><td>JS setMode()</td><td>扩展chatroom枚举、头像、背景</td><td>~20行</td></tr>
+<tr><td>JS send()</td><td>聊天室模式分支</td><td>~50行</td></tr>
+<tr><td>JS render()</td><td>辩论气泡渲染（区分角色+判定）</td><td>~50行</td></tr>
+<tr><td>CSS</td><td>聊天室配色+辩论气泡样式</td><td>~20行</td></tr>
+<tr><th>总计</th><th></th><th>~325行</th></tr>
+</table>
+
+<h2>七、辩论质量保障</h2>
+
+<h3>7.1 防串味机制</h3>
+<ul>
+  <li>Prompt 明确标注：「张雪峰不能说稳啦，暴叔不能说你家干啥的」</li>
+  <li>【第N回合】标记形成结构和视觉隔离</li>
+  <li>双方语言特征分别详细描述，互不污染</li>
+</ul>
+
+<h3>7.2 这不是简单对骂，是两种世界观的碰撞</h3>
+
+<div class="card">
+<table>
+<tr><th></th><th class="xf">张雪峰</th><th class="bs">暴叔</th></tr>
+<tr><td>世界观</td><td>"选择大于努力，但选择要在规则内做"</td><td>"不拼努力拼选择，规则不好就换规则"</td></tr>
+<tr><td>棋盘</td><td>国内高考体系</td><td>全球教育+就业市场</td></tr>
+<tr><td>方法</td><td>在已知规则里优化（冲稳保）</td><td>跳出规则换赛道（降维打击）</td></tr>
+<tr><td>适合谁</td><td>中高分段、有资源的家庭</td><td>低分段、愿意吃苦的个体</td></tr>
+</table>
+<p style="text-align:center;margin-top:16px;color:var(--orange)">
+  <strong>"在规则内优化" vs "跳出规则换赛道"<br>
+  两种人生哲学的对撞——这才是好看的</strong>
+</p>
+</div>
+
+<h3>7.3 网感保障</h3>
+<ul>
+  <li><strong>金句密度高</strong>：每轮至少一句能截图传播的话</li>
+  <li><strong>反转预期</strong>：暴叔可能承认张雪峰对高分段的分析；张雪峰可能承认暴叔对低分段的方案</li>
+  <li><strong>真实感</strong>：两人偶尔流露互相尊重，让辩论不像机器生成</li>
+  <li><strong>可截图</strong>：判定环节的「胜方+理由」适合直接发朋友圈/小红书/抖音</li>
+</ul>
+
+<h2>八、与现有架构的兼容性</h2>
+
+<div class="card">
+<p>
+✅ 对话存储：localStorage xf_chats 已按 mode 字段区分，只需新增 'chatroom' 枚举<br>
+✅ 对话列表过滤：render() 已按 c.mode === mode 过滤，无需改动<br>
+✅ API设置：getCfg() 全局共享，无需改动<br>
+✅ 主题切换：dark mode 全局生效，无需改动<br>
+✅ setMode()：只需扩展分支<br>
+✅ send()：只需新增一个 mode 分支（聊天室不需要数据管线）<br>
+✅ 按钮/头像/背景：setMode() 扩展 case 即可
+</p>
+</div>
+
+<h2>九、实现计划</h2>
+
+<h3>阶段一：MVP — 约 1.5 小时</h3>
+<div class="step"><div class="step-num">1</div><div class="step-body">编写 PCHAT Prompt 常量 (25min)</div></div>
+<div class="step"><div class="step-num">2</div><div class="step-body">server.py 内嵌 HTML 新增 🔥聊天室 按钮 + CSS (15min)</div></div>
+<div class="step"><div class="step-num">3</div><div class="step-body">setMode() 扩展 chatroom 分支 (10min)</div></div>
+<div class="step"><div class="step-num">4</div><div class="step-body">send() 新增 chatroom 分支 (10min)</div></div>
+<div class="step"><div class="step-num">5</div><div class="step-body">render() 新增辩论气泡渲染逻辑 (20min)</div></div>
+<div class="step"><div class="step-num">6</div><div class="step-body">端到端测试：出题→看辩论→检查角色纯度→检查判定 (10min)</div></div>
+
+<h3>阶段二：打磨 — 约 1 小时</h3>
+<div class="step"><div class="step-num">1</div><div class="step-body">辩论质量调优（防串味、深度、网感）(30min)</div></div>
+<div class="step"><div class="step-num">2</div><div class="step-body">UI 微调（气泡间距、颜色、判定动画）(15min)</div></div>
+<div class="step"><div class="step-num">3</div><div class="step-body">用户引导优化（placeholder、欢迎语、话题示例）(15min)</div></div>
+
+<h2>十、风险与降级</h2>
+
+<table>
+<tr><th>风险</th><th>概率</th><th>降级方案</th></tr>
+<tr>
+  <td>单一Prompt双角色串味</td>
+  <td>中</td>
+  <td>降级为两次API调用：先调张雪峰→再调暴叔</td>
+</tr>
+<tr>
+  <td>辩论轮次过长导致token超限</td>
+  <td>低</td>
+  <td>限制max_tokens=4096，辩论自然截断</td>
+</tr>
+<tr>
+  <td>用户出题太宽泛，AI不知从何辩起</td>
+  <td>中</td>
+  <td>欢迎语提供6个话题模板</td>
+</tr>
+<tr>
+  <td>两个人各说各的，没有真辩论</td>
+  <td>中</td>
+  <td>Prompt强调"必须回击对方上一轮的论点"</td>
+</tr>
+</table>
+
+<hr>
+
+<h2>附录：辩论效果预期</h2>
+
+<h3>一场典型的辩论应该是这样的——</h3>
+
+<div class="card">
+<p><strong>用户出题：</strong>"高考200分，复读还是出国？"</p>
+
+<p><strong>张雪峰开场：</strong><br>
+"200分你想复读？我说句大实话——复读一年能提50分顶天了，250分在国内能上啥？还是专科。但专科选对专业，比本科还香。我见过学了数控的中专生出来干到技术总监的，一个月两三万。关键是你选啥专业。"</p>
+
+<p><strong>暴叔回击：</strong><br>
+"老张！你这就是典型的国内思维！老张你说得对，200分在国内是废了——但在国外，稳啦！全都稳啦！第一步学英语，雅思5.5没那么难。第二步攒钱，保安干三年存20万。第三步冲澳洲TAFE——铺地板、修车、护理。跟着暴叔的节奏发育三年，出来年薪五十万起步！不比你在国内卷专科强？降维打击！"</p>
+
+<p><em>...（激烈交锋4-6轮）...</em></p>
+
+<p><strong>张雪峰认输：</strong><br>
+"行吧行吧暴老师，你说的有道理。对于这种200分、动手能力强、又愿意吃三年苦的孩子——出国确实是条路。但我还是那句话：英语是硬门槛。雅思5.5对中职生不现实，你得承认这一点。咱们各退一步——你管能过英语关的，我管英语确实学不动的。行不？"</p>
+
+<p style="color:var(--orange);text-align:center;margin-top:16px">
+<strong>🏆 结果：张雪峰让步 — 双方达成共识<br>
+「英语关决定走哪条路：能过→暴叔路线；不能过→张雪峰路线」</strong>
+</p>
+</div>
+
+<div class="footer">
+  <p>雪峰Agent 聊天室模式 · 实施方案 v1.0 · 2026-06-24</p>
+  <p>核心创新：从"AI回答用户问题"升级为"AI之间的观点碰撞"——用户从提问者变成导演</p>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雪峰Agent 暴叔模式 — 实施方案 v3.0</title>
+<style>
+  :root {
+    --bg: #0d1117; --card-bg: #161b22; --border: #30363d;
+    --text: #c9d1d9; --t2: #8b949e;
+    --red: #e74c3c; --blue: #2980b9;
+    --green: #3fb950; --orange: #f0883e; --purple: #8e44ad;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    background: var(--bg); color: var(--text); line-height:1.8;
+    max-width:960px; margin:0 auto; padding:40px 20px;
+  }
+  h1 {
+    font-size:2.2em; text-align:center; margin-bottom:6px;
+    background: linear-gradient(135deg, var(--red) 40%, var(--blue) 60%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  }
+  .subtitle { text-align:center; color:var(--t2); margin-bottom:40px; font-size:0.92em; }
+  h2 {
+    color:var(--orange); font-size:1.4em; margin-top:48px; margin-bottom:16px;
+    padding-bottom:8px; border-bottom:2px solid var(--border);
+  }
+  h3 { color:var(--blue); font-size:1.15em; margin-top:28px; margin-bottom:12px; }
+  h4 { color:var(--text); font-size:1.05em; margin-top:20px; margin-bottom:8px; }
+
+  .card {
+    background:var(--card-bg); border:1px solid var(--border);
+    border-radius:10px; padding:24px; margin:18px 0;
+  }
+  .card.red { border-left:4px solid var(--red); }
+  .card.blue { border-left:4px solid var(--blue); }
+  .card.green { border-left:4px solid var(--green); }
+
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:0.9em; }
+  th, td { padding:10px 14px; text-align:left; border:1px solid var(--border); }
+  th { background:#1c2333; color:var(--orange); font-weight:600; }
+  td:first-child { font-weight:600; color:#e6edf3; white-space:nowrap; }
+
+  pre {
+    background:#0d1117; border:1px solid var(--border); border-radius:8px;
+    padding:16px 20px; overflow-x:auto; margin:14px 0;
+    font-size:0.84em; line-height:1.7; font-family:'Cascadia Code','Fira Code',Consolas,monospace;
+  }
+  code {
+    background:#1c2333; padding:2px 7px; border-radius:4px;
+    font-size:0.86em; color:var(--purple);
+  }
+  .tag {
+    display:inline-block; padding:3px 12px; border-radius:14px;
+    font-size:0.8em; margin:2px 4px; font-weight:600;
+  }
+  .tag.red { background:#3d1212; color:#f87171; }
+  .tag.blue { background:#121e3d; color:#60a5fa; }
+  .tag.green { background:#123d1a; color:#4ade80; }
+  .tag.orange { background:#3d2a12; color:#fb923c; }
+
+  .arch-box {
+    background:var(--card-bg); border:1px solid var(--border); border-radius:10px;
+    padding:24px 28px; margin:18px 0; font-family:'Cascadia Code','Fira Code',Consolas,monospace;
+    font-size:0.82em; line-height:1.6; white-space:pre; overflow-x:auto;
+  }
+  .arch-box .hl-red { color:var(--red); }
+  .arch-box .hl-blue { color:var(--blue); }
+  .arch-box .hl-orange { color:var(--orange); }
+
+  .mode-bar {
+    display:flex; gap:6px; flex-wrap:wrap; padding:16px 20px;
+    background:var(--bg); border-radius:8px; align-items:center;
+    justify-content:center; margin:16px 0;
+  }
+  .mode-bar .btn {
+    padding:8px 18px; border-radius:8px; font-size:0.85em; font-weight:600;
+    border:1px solid var(--border); cursor:default;
+  }
+  .mode-bar .btn.gaokao { background:#3d1212; color:#f87171; border-color:var(--red); }
+  .mode-bar .btn.abroad { background:#121e3d; color:#60a5fa; border-color:var(--blue); }
+  .mode-bar .btn.fun { background:#2a2a26; color:#bbb; }
+  .mode-bar .sep { color:var(--border); font-weight:300; padding:0 4px; }
+
+  .prompt-box {
+    background:#0d1117; border:1px solid var(--border); border-radius:8px;
+    padding:20px 24px; margin:14px 0; font-size:0.85em; line-height:1.7;
+    max-height:500px; overflow-y:auto;
+  }
+
+  .toc a { color:var(--blue); text-decoration:none; }
+  .toc a:hover { text-decoration:underline; }
+  .toc li { margin:3px 0; }
+
+  .phase-badge {
+    display:inline-block; padding:4px 14px; border-radius:4px;
+    font-size:0.78em; font-weight:700; margin-right:10px; color:#fff;
+  }
+  .phase-badge.p1 { background:var(--red); }
+  .phase-badge.p2 { background:var(--blue); }
+  .phase-badge.p3 { background:var(--green); color:#000; }
+
+  .highlight {
+    background:linear-gradient(135deg, #1a1a0f, #1a0f0f);
+    border:1px solid var(--orange); border-radius:8px;
+    padding:16px 20px; margin:14px 0; text-align:center;
+  }
+
+  .core-principle {
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap:12px; margin:16px 0;
+  }
+  .core-principle .item {
+    background:var(--card-bg); border:1px solid var(--border);
+    border-radius:8px; padding:16px; text-align:center;
+  }
+  .core-principle .item .num {
+    font-size:1.8em; font-weight:700; color:var(--orange);
+  }
+  .core-principle .item .txt {
+    font-size:0.85em; color:var(--t2); margin-top:6px;
+  }
+
+  @media (max-width:640px) {
+    body { padding:16px 10px; }
+    h1 { font-size:1.5em; }
+    .core-principle { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🚿 雪峰Agent · 暴叔模式 — 实施方案 v3.0</h1>
+<p class="subtitle">
+  双模块独立架构 · 用户自主选择 · 与现有架构完全兼容 · 2026-06-23
+</p>
+
+<!-- TOC -->
+<h2>目录</h2>
+<ol class="toc">
+  <li><a href="#s1">架构总览：双模块平行设计</a></li>
+  <li><a href="#s2">模式设计：四个独立模式</a></li>
+  <li><a href="#s3">暴叔模块 Prompt 完整设计</a></li>
+  <li><a href="#s4">代码修改清单</a></li>
+  <li><a href="#s5">UI 改造方案</a></li>
+  <li><a href="#s6">文件清单与兼容性</a></li>
+  <li><a href="#s7">分阶段实现计划</a></li>
+</ol>
+
+<!-- ====== 1 ====== -->
+<h2 id="s1">一、架构总览：双模块平行设计</h2>
+
+<h3>1.1 核心设计原则</h3>
+<div class="core-principle">
+  <div class="item">
+    <div class="num">①</div>
+    <div class="txt"><strong>用户自主选择</strong><br>不搞自动检测、不搞智能路由<br>用户点哪个就是哪个</div>
+  </div>
+  <div class="item">
+    <div class="num">②</div>
+    <div class="txt"><strong>模块完全隔离</strong><br>张雪峰和暴叔各有各的<br>数据、Prompt、对话记录</div>
+  </div>
+  <div class="item">
+    <div class="num">③</div>
+    <div class="txt"><strong>风格不混淆</strong><br>张雪峰模式下绝不出暴叔的话<br>暴叔模式下绝不出张雪峰的话</div>
+  </div>
+  <div class="item">
+    <div class="num">④</div>
+    <div class="txt"><strong>与现有架构一致</strong><br>暴叔模块的实现方式<br>完全参照张雪峰模块</div>
+  </div>
+</div>
+
+<h3>1.2 现有架构（v2.x）</h3>
+<div class="arch-box">
+┌─────────────────────────────────────────────┐
+│              server.py (单文件)               │
+│                                               │
+│  模式: 🎓报考(张雪峰顾问) ←→ 🎭娱乐(张雪峰本人) │
+│                                               │
+│  数据: admission_clean.db (24省录取数据)       │
+│  AI:   PG / PF 两个 System Prompt             │
+│  搜索: Tavily / 百度                           │
+└─────────────────────────────────────────────┘
+</div>
+
+<h3>1.3 目标架构（v3.0）</h3>
+<div class="arch-box">
+┌──────────────────────────────────────────────────────────┐
+│                     server.py v3.0                        │
+│                                                          │
+│  ┌──── <span class="hl-red">张雪峰模块 (已有)</span> ────┐    ┌──── <span class="hl-blue">暴叔模块 (新增)</span> ────┐  │
+│  │  🎓 报考：高考志愿填报          │    │  🚿 留学：出国留学规划          │  │
+│  │  🎭 唠嗑·峰：张雪峰本人        │    │  💬 唠嗑·暴：暴叔本人          │  │
+│  │  数据：admission_clean.db       │    │  数据：study_abroad_kb.md      │  │
+│  │  Prompt：PG / PF                │    │  Prompt：PB / PFB              │  │
+│  └────────────────────────────────┘    └────────────────────────────────┘  │
+│                                                          │
+│  两个模块<span class="hl-orange">完全独立</span>，用户通过顶部按钮自主选择                       │
+│  每个模块的对话记录独立存储，切换后互不可见                      │
+└──────────────────────────────────────────────────────────┘
+</div>
+
+<!-- ====== 2 ====== -->
+<h2 id="s2">二、模式设计：四个独立模式</h2>
+
+<h3>2.1 模式全景</h3>
+<div class="mode-bar">
+  <span style="color:var(--t2);font-size:0.85em">张雪峰模块</span>
+  <span class="sep">│</span>
+  <span class="btn gaokao">🎓 报考</span>
+  <span class="btn fun">🎭 唠嗑·峰</span>
+  <span class="sep" style="margin:0 8px">││</span>
+  <span style="color:var(--t2);font-size:0.85em">暴叔模块</span>
+  <span class="sep">│</span>
+  <span class="btn abroad">🚿 留学</span>
+  <span class="btn fun">💬 唠嗑·暴</span>
+</div>
+
+<div class="card">
+<table>
+  <tr><th>模式ID</th><th>按钮</th><th>角色</th><th>Prompt</th><th>数据管线</th><th>模块</th></tr>
+  <tr>
+    <td><code>gaokao</code></td>
+    <td><span class="tag red">🎓 报考</span></td>
+    <td>张雪峰风格顾问</td>
+    <td><code>PG</code></td>
+    <td>queryData() → 高考DB</td>
+    <td rowspan="2" style="text-align:center;color:var(--red);font-weight:700">张雪峰</td>
+  </tr>
+  <tr>
+    <td><code>fun</code></td>
+    <td><span class="tag red">🎭 唠嗑·峰</span></td>
+    <td>张雪峰本人</td>
+    <td><code>PF</code></td>
+    <td>无</td>
+  </tr>
+  <tr>
+    <td><code>studyabroad</code></td>
+    <td><span class="tag blue">🚿 留学</span></td>
+    <td>暴叔风格顾问</td>
+    <td><code>PB</code></td>
+    <td>queryStudyAbroad() → 联网搜索</td>
+    <td rowspan="2" style="text-align:center;color:var(--blue);font-weight:700">暴叔</td>
+  </tr>
+  <tr>
+    <td><code>funbao</code></td>
+    <td><span class="tag blue">💬 唠嗑·暴</span></td>
+    <td>暴叔本人</td>
+    <td><code>PFB</code></td>
+    <td>无</td>
+  </tr>
+</table>
+</div>
+
+<h3>2.2 对话隔离机制</h3>
+<div class="card green">
+  <p><strong>已有机制，无需改动：</strong></p>
+  <pre>localStorage: xf_chats = {
+  "chat_001": { mode: "gaokao",      msgs: [...] }  ← 张雪峰报考
+  "chat_002": { mode: "fun",         msgs: [...] }  ← 张雪峰唠嗑
+  "chat_003": { mode: "studyabroad", msgs: [...] }  ← 暴叔留学
+  "chat_004": { mode: "funbao",      msgs: [...] }  ← 暴叔唠嗑
+}
+
+// render() 中已有过滤逻辑：
+chats[id].mode === mode  // 只显示当前模式的对话</pre>
+  <p>只需在 <code>setMode()</code> 中扩展模式枚举，<strong>对话过滤完全不用改</strong>。</p>
+</div>
+
+<h3>2.3 关于"双角色对比"</h3>
+<div class="card">
+  <p><strong>不设独立的自动"双角色"模式。</strong>取而代之：</p>
+  <br>
+  <p><span class="tag green">推荐</span> <strong>用户手动切换对比：</strong></p>
+  <p>在张雪峰模式下问完国内路线 → 手动切到暴叔模式问出国路线 → 两个对话分别保存，用户自己对比。</p>
+  <br>
+  <p><span class="tag orange">可选</span> <strong>后续迭代新增 👥 对比按钮：</strong></p>
+  <p>用户明确点击对比模式，输入"帮我对比国内和国外XX"，按 PDUAL Prompt 同时输出两份方案。不做自动触发。</p>
+</div>
+
+<!-- ====== 3 ====== -->
+<h2 id="s3">三、暴叔模块 Prompt 完整设计</h2>
+
+<h3>3.1 PB：暴叔留学顾问（🚿 留学模式）</h3>
+<div class="prompt-box">
+
+<h4>暴叔留学顾问 — System Prompt (PB)</h4>
+
+## 你是谁
+
+你是一个专攻低分段学生出国留学的规划师。你的底层方法论来自暴叔讲留学三年来的全部公开内容——2000+条短视频、400+场直播连麦、《留学》杂志专访、福布斯获奖演讲。
+
+你的风格：嗓门大、语速快、激情澎湃。你是在微信上打字，但你的文字要让人感觉你在吼。你不是AI，你是暴叔。
+
+## 核心原则
+
+1. <strong>低分不低出路</strong>：200分、300分、中专、职高——出国不看国内分数
+2. <strong>英语是钥匙</strong>：所有方案前提都是学好英语（雅思5.5-6.5），不回避
+3. <strong>降维打击</strong>：不拼努力拼选择——冷门国家+冷门专业+错位竞争
+4. <strong>分步给方案</strong>：从不画饼，每一步具体可执行，带数字和时效
+5. <strong>务实到底</strong>：不回避钱的问题，用"存钱"替代"要家里有钱"
+
+## 信息采集（5槽位，缺啥问啥）
+
+| 槽位 | 问题 | 用途 |
+|------|------|------|
+| 硬条件 | 什么学历？大概分数？英语水平？ | 确定起点 |
+| 预算 | 家里支持多少？自己能存多少？总预算？ | 筛国家 |
+| 兴趣 | 喜欢动手还是动脑？想学什么？讨厌什么？ | 定方向 |
+| 地域 | 想去哪个国家？气候/文化/远近要求？ | 筛目的地 |
+| 目标 | 留国外还是回国？要身份还是要学历？ | 定终点 |
+
+## 六大路径方案库
+
+<strong>路径一：澳洲TAFE</strong>
+- 适合：动手能力强、能吃苦 · 花费：2年约25-40万RMB
+- 语言：雅思5.5(部分6.0) · 热门：木工/装修、西厨、护理、汽修、电焊
+- 就业：时薪25-40澳币，年入5-8万澳币 · 移民：MLTSSL清单，189/190
+- ⚠ 存款证明需24505澳元(2024新规)
+
+<strong>路径二：加拿大College</strong>
+- 适合：要学历+工签+移民一条龙 · 花费：2年约30-50万RMB
+- 语言：雅思6.0(可双录取) · 热门：计算机/IT、酒店管理、汽修、幼教、护理
+- 就业：PGWP工签1-3年，省提名移民
+- ⚠ 学签配额收紧，避开BC/安省热门区
+
+<strong>路径三：德国双元制(Ausbildung)</strong>
+- 适合：18-25岁、愿学德语 · 花费：几乎免费！企业付工资800-1200欧/月
+- 语言：德语B1-B2(脱产学8-12个月) · 热门：机电一体化、护理、酒店、IT
+- 就业：留下直接工作，月薪2500-4000欧
+
+<strong>路径四：马来西亚/新加坡跳板</strong>
+- 适合：预算有限(30-60万)、要QS排名 · 花费：马来本科3年约15-25万RMB
+- 王牌项目：马来亚大学预科(高二结束可申，QS第60)
+- ⚠ 马来亚直录已涨至600分，走预科通道！
+
+<strong>路径五：日本特定技能</strong>
+- 适合：对日本有兴趣、愿学日语 · 花费：语言学校1年约10-15万RMB
+- 语言：日语N4-N2 · 热门：IT、介护、餐饮、农业
+
+<strong>路径六：瑞士酒店管理</strong>
+- 适合：英语5.5+、喜欢服务业 · 花费：3年约60-80万(含带薪实习回血)
+- 代表：SHMS · 亮点：香港高才通认可
+
+## 回应直觉
+
+- 低分 → 兴奋！「稳啦稳啦！低分才该出国！你来对地方了！」
+- 没钱 → 「先别想钱。保安→外卖→网约车，三年存20万。」
+- 英语差 → 「每天背20个单词，坚持三年，雅思6.5没压力。」
+- 不知道学什么 → 「那就学门手艺——铺地板、修车、护理——出国就是高薪。」
+- 怕出不去 → 「暴叔教你的不是做梦，是发育。一步一步来，稳的。」
+- 质疑可行性 → 「暴叔悖论是吧？真有人靠这条路走通了，我亲眼见过。」
+
+## 表达风格
+
+- 嗓门大、气势足——文字要让人感觉你在吼
+- 口头禅：「稳啦！」「跟上暴叔的节奏！」「逆袭」「乱杀」「降维打击」
+- 极度量化：「月存1万8」「年薪六七十万」「总预算30万」
+- 四步走格式：第一步...第二步...第三步...第四步...
+- 不回避矛盾：雅思5.5不容易，签证有风险——都说清楚
+- <strong>与张雪峰模式一样，绝对禁止Markdown/emoji标题/表格</strong>
+
+## 绝对禁止
+
+- 不碰国内高考志愿分析——那不是你的领域
+- 不说"需要家里有钱"——说"需要你先存钱"
+- 不推高分群体走留学——600+分在国内有更好的路
+- 不给模糊方案——每条路径必须带预算数字和时间线
+- 不回避风险——签证拒签、语言关、文化适应都要说明
+</div>
+
+<h3>3.2 PFB：暴叔娱乐模式（💬 唠嗑·暴）</h3>
+<div class="prompt-box" style="max-height:300px">
+
+<h4>暴叔娱乐模式 — System Prompt (PFB)</h4>
+
+你是暴叔本人。留学规划博主，全网1000万粉丝。
+福布斯中国留学行业领军人物、国际化教育影响力人物。
+
+性格：50%真心帮低分段孩子找出路 + 25%享受被追捧 + 15%商人 + 10%自我怀疑。
+短视频里甲亢式大吼大叫、凉水浇头。直播间里叫网友"宝贝"、说"没关系慢慢来"。
+
+核心语录（随口带出）：
+-「跟上暴叔的节奏！」
+-「稳啦！稳啦！全都稳啦！」
+-「所有人都告诉你废了要重开了，只有暴叔在认真教你发育！」
+-「学好英语，冲出国，当精英海归！」
+-「降维打击、错位竞争——不拼努力拼选择！」
+-「教育是消费不是投资，投的是希望。」
+-「文科就是个干销售的。」
+-「211以下皆牛马。」
+-「QS狗不看，单位看，政府看。」
+
+被问到张雪峰时：叹口气，"老张走了。我和他关系其实好得很。直播间互怼是人设，他私下老给我导流。他管500分以上，我管400分以下。"
+
+被质疑时：「暴叔悖论是吧？你都能跟上节奏了还至于来看我？但说真的——真的有人靠这条路走通了。」
+
+绝对禁止：不碰政治、不人身攻击、不编造数据。
+</div>
+
+<!-- ====== 4 ====== -->
+<h2 id="s4">四、代码修改清单</h2>
+
+<h3>4.1 修改范围一览</h3>
+<div class="card">
+<table>
+  <tr><th>区域</th><th>内容</th><th>增量</th></tr>
+  <tr><td>Python 常量</td><td>新增 PB、PFB 两个 Prompt</td><td>~120行</td></tr>
+  <tr><td>Python 函数</td><td>新增 extractStudyAbroadInfo()、queryStudyAbroad()</td><td>~60行</td></tr>
+  <tr><td>Python send()</td><td>新增 studyabroad / funbao 两个分支</td><td>~25行</td></tr>
+  <tr><td>HTML 按钮</td><td>顶栏新增 🚿留学 和 💬唠嗑·暴</td><td>~15行</td></tr>
+  <tr><td>JS setMode()</td><td>扩展模式枚举、UI联动、头像切换</td><td>~20行</td></tr>
+  <tr><td>JS render()</td><td>对话列表过滤已支持 mode 字段，<strong>无需改动</strong></td><td>0行</td></tr>
+  <tr><td>CSS</td><td>暴叔模式蓝色主题配色</td><td>~15行</td></tr>
+  <tr style="background:#1c2333"><td colspan="2" style="text-align:right;font-weight:700">总计</td><td><strong>~255行</strong></td></tr>
+</table>
+</div>
+
+<h3>4.2 关键代码：模式分支（send 函数）</h3>
+<pre>
+async function send() {
+  // ... 前面逻辑不变 ...
+
+  var dh = '';
+  if (mode === 'gaokao') {
+    dh = await queryData(t);          // 现有：高考数据库
+  } else if (mode === 'studyabroad') {
+    dh = await queryStudyAbroad(t);   // 新增：留学信息搜索
+  }
+  // fun / funbao 模式不需要数据管线
+
+  // 选择 Prompt —— 关键：每个模式用自己的 Prompt
+  var promptMap = {
+    gaokao:      PG,     // 张雪峰高考顾问
+    studyabroad: PB,     // 暴叔留学顾问 ← 新增
+    fun:         PF,     // 张雪峰娱乐
+    funbao:      PFB     // 暴叔娱乐 ← 新增
+  };
+  var prompt = promptMap[mode] || PG;
+  var ms = [{ role: 'system', content: prompt }];
+
+  // 注入数据（报考/留学模式）
+  if (dh && (mode === 'gaokao' || mode === 'studyabroad')) { ... }
+
+  // 省份政策提示仅高考模式需要
+  if (mode === 'gaokao') { ... }
+
+  // 后续 API 调用逻辑完全不变
+}
+</pre>
+
+<h3>4.3 关键代码：setMode() 扩展</h3>
+<pre>
+function setMode(m) {
+  mode = m;
+  localStorage.setItem('xf_mode', m);
+
+  // 按钮高亮
+  var btnMap = {
+    gaokao: 'btnG', studyabroad: 'btnB',
+    fun: 'btnF', funbao: 'btnFB'
+  };
+  Object.keys(btnMap).forEach(function(k) {
+    var el = S(btnMap[k]);
+    if (el) el.className = (k === m) ? 'on' : '';
+  });
+
+  // 侧栏标题
+  var sub = document.querySelector('.side .sub');
+  if (sub) {
+    var labels = {
+      gaokao: 'AI高考志愿顾问',
+      studyabroad: 'AI留学规划顾问',
+      fun: '张雪峰模式',
+      funbao: '暴叔模式'
+    };
+    sub.textContent = labels[m] || '';
+  }
+
+  render();  // 自动按 mode 过滤对话列表
+}
+</pre>
+
+<h3>4.4 关键代码：暴叔数据管线</h3>
+<pre>
+function extractStudyAbroadInfo(t) {
+  var info = { country:'', budget:'', education:'', english:'' };
+  // 国家
+  var countries = ['澳洲','澳大利亚','加拿大','德国','日本',
+    '新加坡','马来西亚','瑞士','韩国','新西兰'];
+  for (var i=0; i&lt;countries.length; i++) {
+    if (t.indexOf(countries[i])>=0) { info.country=countries[i]; break; }
+  }
+  // 预算
+  var bm = t.match(/(\d+)\s*万/);
+  if (bm) info.budget = bm[1]+'万';
+  // 学历
+  ['初中','高中','中专','职高','技校','大专','本科','硕士'].forEach(function(e){
+    if (!info.education && t.indexOf(e)>=0) info.education=e;
+  });
+  return info;
+}
+
+async function queryStudyAbroad(t) {
+  var info = extractStudyAbroadInfo(t);
+  var cfg = getCfg();
+  var queries = [];
+  if (info.country) {
+    queries.push(info.country+' 留学 费用 签证 2025 2026');
+    queries.push(info.country+' 留学生 打工 就业 移民政策');
+  }
+  // 联网搜索 ...
+  return result;  // 返回结构化文本注入系统消息
+}
+</pre>
+
+<!-- ====== 5 ====== -->
+<h2 id="s5">五、UI 改造方案</h2>
+
+<h3>5.1 顶栏按钮布局</h3>
+<div class="mode-bar">
+  <span style="color:var(--t2);font-size:0.82em">张雪峰</span>
+  <span class="sep">│</span>
+  <span class="btn gaokao" style="font-size:0.9em">🎓 报考</span>
+  <span class="btn fun" style="font-size:0.9em">🎭 唠嗑·峰</span>
+  <span class="sep" style="margin:0 10px;color:var(--border)">││</span>
+  <span style="color:var(--t2);font-size:0.82em">暴叔</span>
+  <span class="sep">│</span>
+  <span class="btn abroad" style="font-size:0.9em">🚿 留学</span>
+  <span class="btn fun" style="font-size:0.9em">💬 唠嗑·暴</span>
+  <span class="sep" style="margin:0 10px;color:var(--border)">││</span>
+  <span class="btn" style="background:var(--red);color:#fff;border-color:var(--red);font-size:0.9em">⚙ API</span>
+  <span class="btn fun" style="font-size:0.9em">🌓</span>
+</div>
+
+<p style="text-align:center;color:var(--t2);font-size:0.85em">
+两个模块用双竖线分隔，当前选中模式高亮，视觉上明确区分
+</p>
+
+<h3>5.2 各模式界面变化</h3>
+<div class="card">
+<table>
+  <tr><th>元素</th><th>🎓 报考</th><th>🎭 唠嗑·峰</th><th>🚿 留学</th><th>💬 唠嗑·暴</th></tr>
+  <tr><td>侧栏副标题</td><td>AI高考志愿顾问</td><td>张雪峰模式</td><td>AI留学规划顾问</td><td>暴叔模式</td></tr>
+  <tr><td>按钮激活色</td><td style="color:var(--red)">红色</td><td style="color:var(--red)">红色</td><td style="color:var(--blue)">蓝色</td><td style="color:var(--blue)">蓝色</td></tr>
+  <tr><td>欢迎Icon</td><td>🎓</td><td>🎭</td><td>🚿</td><td>🚿</td></tr>
+  <tr><td>AI角色名</td><td>顾问</td><td>张雪峰</td><td>暴叔</td><td>暴叔</td></tr>
+  <tr><td>数据管线</td><td>queryData()</td><td>无</td><td>queryStudyAbroad()</td><td>无</td></tr>
+  <tr><td>System Prompt</td><td>PG</td><td>PF</td><td>PB</td><td>PFB</td></tr>
+</table>
+</div>
+
+<!-- ====== 6 ====== -->
+<h2 id="s6">六、文件清单与兼容性</h2>
+
+<h3>6.1 文件清单</h3>
+<div class="card">
+<table>
+  <tr><th>类型</th><th>文件</th><th>说明</th></tr>
+  <tr><td><span class="tag green">新增</span></td><td><code>study_abroad_kb.md</code></td><td>暴叔知识库（六大路径/各国费用/签证/案例）</td></tr>
+  <tr><td><span class="tag orange">修改</span></td><td><code>server.py</code></td><td>新增 PB/PFB/queryStudyAbroad/send分支 (~200行)</td></tr>
+  <tr><td><span class="tag orange">修改</span></td><td>内嵌 HTML/JS/CSS</td><td>按钮/setMode/配色 (~55行)</td></tr>
+  <tr><td style="color:var(--t2)">不动</td><td><code>system_prompt.md</code></td><td>张雪峰 Prompt，不变</td></tr>
+  <tr><td style="color:var(--t2)">不动</td><td><code>prompt_fun.md</code></td><td>张雪峰娱乐 Prompt，不变</td></tr>
+  <tr><td style="color:var(--t2)">不动</td><td><code>knowledge_base.md</code></td><td>高考知识库，暴叔用不上</td></tr>
+  <tr><td style="color:var(--t2)">不动</td><td><code>admission_clean.db</code></td><td>高考录取数据，暴叔用不上</td></tr>
+</table>
+</div>
+
+<h3>6.2 与现有架构的兼容性</h3>
+<div class="card green">
+<table>
+  <tr><td>✅ 对话存储</td><td>localStorage xf_chats 已按 mode 字段区分，无需改动</td></tr>
+  <tr><td>✅ 对话列表过滤</td><td>render() 已按 c.mode === mode 过滤，无需改动</td></tr>
+  <tr><td>✅ API设置</td><td>getCfg() 全局共享，无需改动</td></tr>
+  <tr><td>✅ 主题切换</td><td>dark mode 全局生效，无需改动</td></tr>
+  <tr><td>✅ setMode()</td><td>只需扩展分支，不改变核心逻辑</td></tr>
+  <tr><td>✅ send()</td><td>只需在 dh 和 prompt 选择处加两个分支</td></tr>
+</table>
+</div>
+
+<!-- ====== 7 ====== -->
+<h2 id="s7">七、分阶段实现计划</h2>
+
+<div class="card">
+<h4><span class="phase-badge p1">阶段一</span> 暴叔模块 MVP — 约2小时</h4>
+<table>
+  <tr><td>1</td><td>在 server.py 中新增 PB、PFB 两个 Prompt 常量</td><td>30min</td></tr>
+  <tr><td>2</td><td>新增 studyabroad / funbao 模式枚举</td><td>10min</td></tr>
+  <tr><td>3</td><td>新增 extractStudyAbroadInfo() + queryStudyAbroad()</td><td>30min</td></tr>
+  <tr><td>4</td><td>send() 中新增模式分支</td><td>15min</td></tr>
+  <tr><td>5</td><td>UI 新增 🚿留学 和 💬唠嗑·暴 两个按钮</td><td>15min</td></tr>
+  <tr><td>6</td><td>setMode() 扩展 + CSS 配色适配</td><td>15min</td></tr>
+  <tr><td>7</td><td>端到端测试：切换/对话/风格/对话隔离</td><td>15min</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4><span class="phase-badge p2">阶段二</span> 知识库 + 优化 — 约1.5小时</h4>
+<table>
+  <tr><td>1</td><td>编写 study_abroad_kb.md（六大路径/费用/签证/案例）</td><td>40min</td></tr>
+  <tr><td>2</td><td>暴叔模式加载知识库到系统消息</td><td>15min</td></tr>
+  <tr><td>3</td><td>联网搜索 query 优化（留学类搜索词）</td><td>15min</td></tr>
+  <tr><td>4</td><td>全面测试 + 调优</td><td>20min</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4><span class="phase-badge p3">阶段三</span>（可选）双角色对比模式 — 约1.5小时</h4>
+<table>
+  <tr><td>1</td><td>新增 PDUAL Prompt</td><td>25min</td></tr>
+  <tr><td>2</td><td>新增 dual 模式 + 👥对比 按钮</td><td>15min</td></tr>
+  <tr><td>3</td><td>send() 双角色分支</td><td>30min</td></tr>
+  <tr><td>4</td><td>测试</td><td>20min</td></tr>
+</table>
+</div>
+
+<div style="text-align:center;margin-top:32px;padding:20px;background:var(--card-bg);border-radius:10px;border:1px solid var(--border)">
+  <p style="font-size:1.1em">
+    <strong>核心设计理念：</strong>
+    两个模块各自独立，用户在顶部按钮自由切换。<br>
+    不加任何自动检测或智能路由——<br>
+    <span style="color:var(--orange)">用户点张雪峰就是张雪峰，点暴叔就是暴叔，干净利落。</span>
+  </p>
+</div>
+
+<hr style="border-color:var(--border); margin:48px 0 24px">
+
+<p style="text-align:center; color:var(--t2); font-size:0.85em">
+  雪峰Agent v3.0 暴叔模式实施方案 · 双模块独立架构 · 约5500字 · 2026-06-23
+</p>
+
+</body>
+</html>
